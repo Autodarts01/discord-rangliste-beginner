@@ -971,6 +971,10 @@ async def on_ready():
     ensure_headers()
     load_table_fonts()
 
+    # Tabelle direkt beim Start in #ranglisten-tabelle posten
+    invalidate_match_cache()
+    await update_discord_table()
+
     if not scheduler.is_running():
         scheduler.start()
 
