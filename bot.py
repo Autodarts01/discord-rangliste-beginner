@@ -998,57 +998,74 @@ async def on_message(message):
     # =====================================================
 
     if command == "!gegner":
-        matches = get_match_rows()
-        current_table = calculate_table(matches=matches)
-        all_player_names = [p["name"] for p in current_table]
+        try:
+            matches = get_match_rows()
+            current_table = calculate_table(matches=matches)
+            all_player_names = [p["name"] for p in current_table]
 
-        if message.guild:
-            for member in message.guild.members:
-                if not member.bot:
-                    all_player_names.append(member.display_name)
+            if message.guild:
+                for member in message.guild.members:
+                    if not member.bot:
+                        all_player_names.append(member.display_name)
 
-        user_name = message.author.display_name
-        opponents = get_available_opponents_for_player(
-            user_name,
-            all_player_names,
-            matches=matches
-        )
-
-        if not opponents:
-            await message.channel.send(
-                "⚠️ Es wurden noch keine anderen Spieler gefunden."
+            user_name = message.author.display_name
+            opponents = get_available_opponents_for_player(
+                user_name,
+                all_player_names,
+                matches=matches
             )
-            return
 
-        text = (
-            f"🎯 **Mögliche Gegner für {message.author.mention} in diesem Monat:**\n"
-            "━━━━━━━━━━━━━━━━━━━━\n\n"
-        )
-
-        available_list = []
-        blocked_list = []
-
-        for opp in opponents:
-            if opp["remaining"] > 0:
-                available_list.append(
-                    f"✅ **{opp['name']}**: noch **{opp['remaining']}×** spielbar "
-                    f"({opp['played']}/{MAX_MONTHLY_HEAD_TO_HEAD})"
+            if not opponents:
+                await message.channel.send(
+                    "⚠️ Es wurden noch keine anderen Spieler gefunden."
                 )
+                return
+
+            lines = [
+                f"🎯 **Mögliche Gegner für {message.author.mention} in diesem Monat:**",
+                "━━━━━━━━━━━━━━━━━━━━\n",
+            ]
+
+            available_list = []
+            blocked_list = []
+
+            for opp in opponents:
+                if opp["remaining"] > 0:
+                    available_list.append(
+                        f"✅ **{opp['name']}**: noch **{opp['remaining']}×** spielbar "
+                        f"({opp['played']}/{MAX_MONTHLY_HEAD_TO_HEAD})"
+                    )
+                else:
+                    blocked_list.append(
+                        f"⛔ **{opp['name']}**: Limit erreicht "
+                        f"({MAX_MONTHLY_HEAD_TO_HEAD}/{MAX_MONTHLY_HEAD_TO_HEAD})"
+                    )
+
+            if available_list:
+                lines.append("**Offene Duelle:**")
+                lines.extend(available_list)
+                lines.append("")
             else:
-                blocked_list.append(
-                    f"⛔ **{opp['name']}**: Limit erreicht "
-                    f"({MAX_MONTHLY_HEAD_TO_HEAD}/{MAX_MONTHLY_HEAD_TO_HEAD})"
-                )
+                lines.append("❌ Du hast gegen alle registrierten Spieler das Limit erreicht!\n")
 
-        if available_list:
-            text += "**Offene Duelle:**\n" + "\n".join(available_list) + "\n\n"
-        else:
-            text += "❌ Du hast gegen alle registrierten Spieler das Limit erreicht!\n\n"
+            if blocked_list:
+                lines.append("**Bereits ausgespielt:**")
+                lines.extend(blocked_list)
 
-        if blocked_list:
-            text += "**Bereits ausgespielt:**\n" + "\n".join(blocked_list)
+            chunk = ""
+            for line in lines:
+                if len(chunk) + len(line) + 1 > 1900:
+                    await message.channel.send(chunk)
+                    chunk = line + "\n"
+                else:
+                    chunk += line + "\n"
 
-        await message.channel.send(text)
+            if chunk.strip():
+                await message.channel.send(chunk)
+
+        except Exception as e:
+            print(f"❌ Fehler bei !gegner: {e}", flush=True)
+            await message.channel.send(f"⚠️ Fehler bei `!gegner`: `{e}`")
         return
 
     # =====================================================
